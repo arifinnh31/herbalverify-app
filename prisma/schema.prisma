@@ -1,0 +1,107 @@
+// ============================================================================
+// HerbalVerify — Prisma Database Schema
+// PostgreSQL via Supabase
+// ============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// Admin User — Untuk autentikasi admin dashboard
+// ============================================================================
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // hashed (bcrypt)
+  name      String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("admins")
+}
+
+// ============================================================================
+// Product — Master data produk herbal
+// ============================================================================
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  imageUrl    String?  @map("image_url")
+  bpomNumber  String?  @unique @map("bpom_number")
+  badges      String[] @default([])
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  // Relasi: Satu produk memiliki banyak batch produksi
+  batches Batch[]
+
+  @@map("products")
+}
+
+// ============================================================================
+// Batch — Batch produksi dari suatu produk
+// ============================================================================
+model Batch {
+  id              String   @id @default(cuid())
+  batchNumber     String   @unique @map("batch_number")
+  productId       String   @map("product_id")
+  productionDate  DateTime @map("production_date")
+  expiryDate      DateTime @map("expiry_date")
+  factoryName     String?  @map("factory_name")
+  factoryLocation String?  @map("factory_location")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Relasi
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  codes   Code[]
+
+  @@index([productId])
+  @@map("batches")
+}
+
+// ============================================================================
+// Code — Kode unik verifikasi yang ditempel pada kemasan produk
+// ============================================================================
+model Code {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  batchId        String    @map("batch_id")
+  isScanned      Boolean   @default(false) @map("is_scanned")
+  scanCount      Int       @default(0) @map("scan_count")
+  firstScannedAt DateTime? @map("first_scanned_at")
+  lastScannedAt  DateTime? @map("last_scanned_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  // Relasi
+  batch    Batch     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  scanLogs ScanLog[]
+
+  @@index([batchId])
+  @@index([code])
+  @@map("codes")
+}
+
+// ============================================================================
+// ScanLog — Log setiap kali kode di-scan oleh konsumen
+// ============================================================================
+model ScanLog {
+  id        String   @id @default(cuid())
+  codeId    String   @map("code_id")
+  scannedAt DateTime @default(now()) @map("scanned_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent") @db.Text
+
+  // Relasi
+  code Code @relation(fields: [codeId], references: [id], onDelete: Cascade)
+
+  @@index([codeId])
+  @@index([scannedAt])
+  @@map("scan_logs")
+}
